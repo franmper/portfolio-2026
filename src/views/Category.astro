@@ -7,7 +7,7 @@ import ProjectGrid from "../components/ProjectGrid.astro";
 import Footer from "../components/Footer.astro";
 import { getSiteData } from "../lib/sanity/data";
 import { urlFor } from "../lib/sanity/client";
-import { autoAlt, eventPositions, toGalleryPhoto } from "../lib/photos";
+import { eventPositions, photoAlt, photoPath, toGalleryPhoto } from "../lib/photos";
 import { homePath, pathFor, t, type Lang } from "../i18n/ui";
 
 interface Props {
@@ -25,7 +25,7 @@ const categoryProjects = projects.filter((p) => p.category?.slug === category.sl
 const eventOf = eventPositions(projects);
 const photos = category.photos.map((p) => {
   const event = eventOf.get(p.asset._id);
-  return toGalleryPhoto(p, undefined, p.alt || (event ? autoAlt(event.name, event.position, tr.photo) : category.name));
+  return toGalleryPhoto(p, undefined, p.alt || (event ? photoAlt(event.photo, event.name, event.position, tr.photo) : category.name), event && pathFor(lang, photoPath(event.slug, p)));
 });
 const categoryLinks = categories.filter((c) => c.photos.length > 0 || projects.some((p) => p.category?.slug === c.slug)).map(({ name, slug }) => ({ name, slug }));
 
@@ -53,8 +53,8 @@ const jsonLd = [
       contentUrl: p.full[p.full.length - 1].src,
       thumbnailUrl: p.src,
       name: p.alt,
-      width: p.width,
-      height: p.height,
+      width: p.full[p.full.length - 1].width,
+      height: p.full[p.full.length - 1].height,
     })),
   },
   {
@@ -78,7 +78,7 @@ const jsonLd = [
       </div>
     )}
     <section class="max-w-[1440px] mx-auto w-full px-[60px] pt-[30px] pb-5 max-lg:px-6">
-      <Gallery client:load photos={photos} labels={{ all: tr.all, viewMore: tr.viewMore, noPhotos: tr.noPhotos, openPhoto: tr.openPhoto, lightbox: { ...tr.lightbox } }} />
+      <Gallery client:load large pageSize={30} photos={photos} labels={{ all: tr.all, viewMore: tr.viewMore, noPhotos: tr.noPhotos, openPhoto: tr.openPhoto, lightbox: { ...tr.lightbox } }} />
     </section>
     <ProjectGrid projects={categoryProjects} lang={lang} />
     <Footer settings={settings} />

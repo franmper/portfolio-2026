@@ -1,7 +1,20 @@
+import type { FormatId } from "../formats";
+
+/** A driver and the car they raced. */
+export interface Entry {
+  driver?: string | null;
+  number?: string | null;
+  team?: string | null;
+  car?: string | null;
+}
+
 export interface SanityPhoto {
   _key?: string;
   alt?: string;
   caption?: string;
+  formats?: FormatId[] | null;
+  /** Drivers in the photo. An item is null while its document is still an unpublished draft. */
+  entries?: (Entry | null)[] | null;
   crop?: { top: number; bottom: number; left: number; right: number };
   hotspot?: { x: number; y: number; width: number; height: number };
   asset: {
@@ -32,6 +45,7 @@ export interface Project {
   name: string;
   slug: string;
   date?: string;
+  location?: string;
   description?: string;
   descriptionEn?: string;
   category?: CategoryRef;
@@ -58,6 +72,7 @@ export interface SiteSettings {
   tagline?: string;
   taglineEn?: string;
   email?: string;
+  whatsapp?: string;
   instagram?: string;
   instagramUrl?: string;
   behanceUrl?: string;

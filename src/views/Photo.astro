@@ -1,0 +1,150 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Header from "../components/Header.astro";
+import Footer from "../components/Footer.astro";
+import PhotoActions from "../components/PhotoActions.astro";
+import { getSiteData } from "../lib/sanity/data";
+import { urlFor } from "../lib/sanity/client";
+import { autoName, entriesOf, entryLabel, formatDate, photoAlt, photoId, photoPath, photoSize, srcSet, toGalleryPhoto } from "../lib/photos";
+import { logoMark } from "../lib/watermark";
+import { homePath, pathFor, t, type Lang } from "../i18n/ui";
+
+interface Props {
+  lang: Lang;
+  slug: string;
+  id: string;
+}
+
+const { lang, slug, id } = Astro.props;
+const tr = t(lang);
+const { settings, categories, projects, press } = await getSiteData(lang);
+const project = projects.find((p) => p.slug === slug)!;
+const index = project.photos.findIndex((p) => photoId(p) === id);
+const photo = project.photos[index];
+const total = project.photos.length;
+
+const name = autoName(project.name, index + 1, tr.photo);
+const alt = photoAlt(photo, project.name, index + 1, tr.photo);
+const entries = entriesOf(photo);
+const who = entries.map(entryLabel).join(", ");
+const { width, height, full } = toGalleryPhoto(photo, undefined, alt);
+const lqip = photo.asset.metadata.lqip;
+const path = photoPath(slug, photo);
+const eventHref = pathFor(lang, `projects/${slug}/`);
+const linkTo = (i: number) => pathFor(lang, photoPath(slug, project.photos[(i + total) % total]));
+const prev = total > 1 ? linkTo(index - 1) : undefined;
+const next = total > 1 ? linkTo(index + 1) : undefined;
+const related = Array.from({ length: Math.min(8, total - 1) }, (_, i) => (index + 1 + i) % total);
+
+const categoryLinks = categories.filter((c) => c.photos.length > 0).map(({ name, slug }) => ({ name, slug }));
+const facts = [project.category?.name, project.date && formatDate(project.date, tr.locale), project.location].filter(Boolean);
+const pageUrl = new URL(pathFor(lang, path), Astro.site).href;
+const largest = full[full.length - 1];
+const person = { "@type": "Person", name: settings.name };
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "ImageObject",
+    name: alt,
+    contentUrl: largest.src,
+    width: largest.width,
+    height: largest.height,
+    url: pageUrl,
+    creator: person,
+    creditText: settings.name,
+    copyrightNotice: settings.name,
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: settings.name, item: new URL(homePath(lang), Astro.site).href },
+      { "@type": "ListItem", position: 2, name: project.name, item: new URL(eventHref, Astro.site).href },
+      { "@type": "ListItem", position: 3, name, item: pageUrl },
+    ],
+  },
+];
+---
+
+<Layout
+  lang={lang}
+  path={path}
+  title={`${[entries.map((e) => e.driver || e.team || e.car).join(", "), name].filter(Boolean).join(" · ")} | ${settings.name}`}
+  description={[photo.caption || alt, ...facts].join(" · ")}
+  image={urlFor(photo).width(1200).height(630).fit("crop").url()}
+  jsonLd={jsonLd}
+>
+  <main class="min-h-screen">
+    <Header settings={settings} categories={categoryLinks} hasProjects hasPress={press.length > 0} lang={lang} path={path} />
+
+    <div class="max-w-[1440px] mx-auto w-full px-[60px] pb-10 max-lg:px-6 grid grid-cols-[minmax(0,1fr)_320px] gap-10 items-start max-lg:grid-cols-1 max-lg:gap-8">
+      <div class="flex flex-col gap-4">
+        <div
+          class="relative mx-auto overflow-hidden rounded-[2px] bg-bg-light bg-cover bg-center"
+          style={`width: min(100%, calc(78svh * ${(width / height).toFixed(4)})); aspect-ratio: ${width} / ${height};${lqip ? ` background-image: url(${lqip})` : ""}`}
+        >
+          <img src={largest.src} srcset={srcSet(photo)} sizes="(max-width: 1023px) 100vw, 960px" width={width} height={height} alt={alt} fetchpriority="high" class="block w-full h-full object-cover" />
+          <div class="absolute bottom-[4%] right-[3%] flex items-center gap-2 opacity-85 pointer-events-none select-none">
+            {settings.instagram && <span class="text-[clamp(12px,1.3vw,17px)] tracking-[0.5px] text-white [text-shadow:0_0_3px_rgb(0_0_0/0.6)]">{settings.instagram}</span>}
+            <img src={logoMark} alt="" class="w-[clamp(26px,3.2vw,46px)]" />
+          </div>
+        </div>
+        <nav class="flex items-center justify-between text-[15px]" aria-label={project.name}>
+          {prev ? <a id="photo-prev" href={prev} class="py-2 text-text-70 hover:text-text transition-colors">← {tr.previous}</a> : <span />}
+          <span class="text-text-60 tabular-nums">{index + 1} / {total}</span>
+          {next ? <a id="photo-next" href={next} class="py-2 text-text-70 hover:text-text transition-colors">{tr.next} →</a> : <span />}
+        </nav>
+      </div>
+
+      <aside class="flex flex-col gap-6">
+        <div class="flex flex-col gap-3">
+          <h1 class="text-[28px] leading-[1.15] text-balance">
+            <a href={eventHref} class="hover:underline underline-offset-4 decoration-1">{project.name}</a><span class="sr-only">, {tr.photo} {index + 1}</span>
+          </h1>
+          <p class="text-[15px] leading-relaxed text-text-70">{facts.map((f) => <span class="block">{f}</span>)}</p>
+          {photo.caption && <p class="text-[15px] leading-relaxed">{photo.caption}</p>}
+        </div>
+        {entries.map((entry) => (
+          <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 border-t border-text-10 pt-5 text-[15px]">
+            {(["driver", "number", "team", "car"] as const).filter((key) => entry[key]).map((key) => (
+              <Fragment>
+                <dt class="text-text-60">{tr.entry[key]}</dt>
+                <dd>{entry[key]}</dd>
+              </Fragment>
+            ))}
+          </dl>
+        ))}
+        <PhotoActions lang={lang} name={name} who={who} id={id} url={pageUrl} email={settings.email} whatsapp={settings.whatsapp} originalSize={photoSize(photo)} formats={photo.formats} />
+      </aside>
+    </div>
+
+    {related.length > 0 && (
+      <section class="max-w-[1440px] mx-auto w-full px-[60px] pt-10 pb-20 max-lg:px-6">
+        <div class="flex items-baseline justify-between gap-6 mb-6">
+          <h2 class="text-[22px]">{tr.moreFromEvent}</h2>
+          <a href={eventHref} class="text-[15px] text-text-70 hover:text-text transition-colors shrink-0">{tr.viewEvent}</a>
+        </div>
+        <div class="grid grid-cols-4 gap-1.5 max-md:grid-cols-2">
+          {related.map((i) => {
+            const p = project.photos[i];
+            return (
+              <a href={linkTo(i)} class="group relative block aspect-[3/2] overflow-hidden rounded-[2px] bg-bg-light">
+                <img src={urlFor(p).width(500).url()} srcset={srcSet(p, [300, 500, 800])} sizes="(max-width: 767px) 50vw, 330px" alt={photoAlt(p, project.name, i + 1, tr.photo)} loading="lazy" class="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+              </a>
+            );
+          })}
+        </div>
+      </section>
+    )}
+    <Footer settings={settings} />
+  </main>
+</Layout>
+
+<script>
+  document.addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest("input, textarea, select")) return;
+    const id = { ArrowLeft: "photo-prev", ArrowRight: "photo-next" }[e.key];
+    if (id) document.getElementById(id)?.click();
+  });
+</script>

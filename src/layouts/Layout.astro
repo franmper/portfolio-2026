@@ -1,5 +1,6 @@
 ---
 import "../styles/global.css";
+import PhotoShield from "../components/PhotoShield.astro";
 import { languages, otherLang, pathFor, t, type Lang } from "../i18n/ui";
 
 interface Props {
@@ -45,6 +46,7 @@ const json = (data: unknown) => JSON.stringify(data).replace(/</g, "\\u003c");
   </head>
   <body class="min-h-screen overflow-x-hidden">
     <slot />
+    <PhotoShield />
     <script is:inline>
       const observer = new IntersectionObserver((entries) => {
         entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('visible'); observer.unobserve(e.target); } });

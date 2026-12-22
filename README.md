@@ -10,8 +10,12 @@ Astro (static) + Sanity (content) + Vercel (hosting).
    - EXIF, dimensiones y el placeholder borroso se extraen solos.
 3. **Publish**. El sitio se reconstruye solo en ~1 min (ver "Deploy automático").
 
-- **Hero**: Site Settings → Hero photos (hasta 3; la primera es la grande). Cada una apunta a una categoría para el label y el filtro.
-- **Projects**: igual que categorías, más nombre, fecha, descripción y portada opcional (si no, usa la primera foto). Cada proyecto tiene su página en `/projects/<slug>`.
+- **Hero**: Site Settings → Hero photos. El home las muestra a pantalla completa y va cambiando cada 6 segundos, empezando por la primera.
+- **Projects** (en el sitio, "Eventos"): igual que categorías, más nombre, fecha, lugar y descripción y portada opcionales. Sin portada, los banners usan la primera foto horizontal. Cada evento tiene su página en `/projects/<slug>` y cada foto la suya en `/projects/<slug>/<foto>`.
+- **Último evento** del home: el de fecha más reciente.
+- **Pilotos y autos**: Drivers & cars → creá cada piloto una vez (nombre, número, escudería, marca). Después, en el evento, click en la foto → Drivers & cars → elegilo. Si cambia de equipo, número o auto, creá uno nuevo para no modificar las fotos viejas.
+- **Tamaños de cada foto**: en un evento, click en la foto → Available sizes. Si no marcás ninguno, se ofrecen todos. La lista está en `src/lib/formats.ts`.
+- **Consultas por fotos**: Site Settings → Info → WhatsApp (con código de país, ej. `54 9 351 123 4567`). La página de cada foto abre un mensaje con el nombre, el ID y el link de la foto. Si está vacío, la consulta va por email.
 - **Orden**: categorías y proyectos se ordenan arrastrando en la lista del Studio.
 - **Contacto, redes, tienda, SEO**: Site Settings → Info. Si cargás **Shop URL**, aparecen el link TIENDA en el header y el bloque de cuadros enmarcados; vacío, se ocultan.
 
@@ -44,6 +48,6 @@ El sitio es estático: se genera en cada deploy. Para que publicar en Sanity act
 2. **sanity.io/manage** → proyecto `vpea4xzr` → API → **Webhooks** → Create:
    - URL: la del deploy hook
    - Dataset: `production`, Trigger on: Create / Update / Delete
-   - Filter: `_type in ["category", "project", "siteSettings"]`
+   - Filter: `_type in ["category", "project", "entry", "siteSettings"]`
    - HTTP method: `POST`
 3. Studio online para subir desde cualquier lado: `npm run sanity:deploy`.

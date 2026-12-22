@@ -1,13 +1,14 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import Header from "../components/Header.astro";
-import HeroTitle from "../components/HeroTitle.astro";
+import Banner from "../components/Banner.astro";
+import ProjectGrid from "../components/ProjectGrid.astro";
 import Gallery from "../components/Gallery";
 import PressList from "../components/PressList.astro";
 import Footer from "../components/Footer.astro";
 import { getSiteData } from "../lib/sanity/data";
 import { urlFor } from "../lib/sanity/client";
-import { autoAlt, toGalleryPhoto } from "../lib/photos";
+import { formatDate, photoAlt, photoPath, toGalleryPhoto, wideCover } from "../lib/photos";
 import { homePath, pathFor, t, type Lang } from "../i18n/ui";
 
 interface Props {
@@ -22,12 +23,13 @@ const project = projects.find((p) => p.slug === slug)!;
 const path = `projects/${project.slug}/`;
 
 const categoryLinks = categories.filter((c) => c.photos.length > 0).map(({ name, slug }) => ({ name, slug }));
-const photos = project.photos.map((p, i) => toGalleryPhoto(p, undefined, p.alt || autoAlt(project.name, i + 1, tr.photo)));
+const photos = project.photos.map((p, i) => toGalleryPhoto(p, undefined, photoAlt(p, project.name, i + 1, tr.photo), pathFor(lang, photoPath(project.slug, p))));
 const projectPress = press.filter((p) => p.project?.slug === project.slug);
-const cover = project.coverImage ?? project.photos[0];
+const cover = wideCover(project);
 const ogImage = cover && urlFor(cover).width(1200).height(630).fit("crop").url();
-const year = project.date?.slice(0, 4);
-const eyebrow = [project.category?.name, year].filter(Boolean).join(" · ");
+const meta = [project.category?.name, project.date && formatDate(project.date, tr.locale), project.location, `${photos.length} ${tr.photos}`].filter(Boolean).join(" · ");
+const others = projects.filter((p) => p.slug !== project.slug);
+const moreEvents = [...others.filter((p) => p.category?.slug === project.category?.slug), ...others.filter((p) => p.category?.slug !== project.category?.slug)].slice(0, 3);
 
 const description =
   project.description ||
@@ -49,8 +51,8 @@ const jsonLd = [
       contentUrl: p.full[p.full.length - 1].src,
       thumbnailUrl: p.src,
       name: p.alt,
-      width: p.width,
-      height: p.height,
+      width: p.full[p.full.length - 1].width,
+      height: p.full[p.full.length - 1].height,
     })),
   },
   {
@@ -66,17 +68,18 @@ const jsonLd = [
 
 <Layout lang={lang} path={path} title={`${project.name} | ${settings.name}`} description={description} image={ogImage} jsonLd={jsonLd}>
   <main class="min-h-screen">
-    <Header settings={settings} categories={categoryLinks} hasProjects={projects.length > 0} hasPress={press.length > 0} lang={lang} path={path} />
-    <HeroTitle eyebrow={eyebrow || undefined} title={project.name} />
+    <Header settings={settings} categories={categoryLinks} hasProjects={projects.length > 0} hasPress={press.length > 0} lang={lang} path={path} overlay />
+    <Banner photo={cover} alt={cover?.alt || project.name} title={project.name} meta={meta} />
     {project.description && (
-      <div class="max-w-[1440px] mx-auto w-full px-[60px] max-lg:px-6 -mt-2 pb-4 fade-in">
-        <p class="max-w-prose text-[14px] leading-relaxed text-text-70">{project.description}</p>
+      <div class="max-w-[1440px] mx-auto w-full px-[60px] max-lg:px-6 pt-10 fade-in">
+        <p class="max-w-prose text-[16px] leading-relaxed text-text-70">{project.description}</p>
       </div>
     )}
-    <section class="max-w-[1440px] mx-auto w-full px-[60px] pt-[30px] pb-5 max-lg:px-6">
-      <Gallery client:load photos={photos} pageSize={60} labels={{ all: tr.all, viewMore: tr.viewMore, noPhotos: tr.noPhotos, openPhoto: tr.openPhoto, lightbox: { ...tr.lightbox } }} />
+    <section class="max-w-[1440px] mx-auto w-full px-[60px] pt-10 pb-5 max-lg:px-6">
+      <Gallery client:load large photos={photos} pageSize={30} labels={{ all: tr.all, viewMore: tr.viewMore, noPhotos: tr.noPhotos, openPhoto: tr.openPhoto, lightbox: { ...tr.lightbox } }} />
     </section>
     <PressList items={projectPress} lang={lang} />
+    <ProjectGrid projects={moreEvents} title={tr.moreEvents} lang={lang} />
     <div class="max-w-[1440px] mx-auto w-full px-[60px] pb-10 max-lg:px-6">
       <a href={`${homePath(lang)}#projects`} class="text-[11px] tracking-[2px] uppercase text-text-60 hover:text-text transition-colors">
         {tr.allProjects}

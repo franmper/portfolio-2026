@@ -10,9 +10,11 @@ interface Props {
   lang: Lang;
   /** Current page path without language prefix, to link to the same page in the other language. */
   path?: string;
+  /** Float over a full-bleed photo. */
+  overlay?: boolean;
 }
 
-const { settings, categories, hasProjects, hasPress, lang, path = "" } = Astro.props;
+const { settings, categories, hasProjects, hasPress, lang, path = "", overlay = false } = Astro.props;
 const tr = t(lang);
 const home = homePath(lang);
 const other = otherLang(lang);
@@ -23,7 +25,7 @@ const links = [
 ];
 ---
 
-<header class="flex items-center justify-between px-[60px] py-7 max-w-[1440px] mx-auto w-full max-lg:px-6 max-md:py-4">
+<header class:list={["flex items-center justify-between px-[60px] py-7 max-w-[1440px] mx-auto w-full max-lg:px-6 max-md:py-4", overlay && "absolute inset-x-0 top-0 z-10"]}>
   <a href={home} class="shrink-0">
     <img src="/images/F.svg" alt={settings.name} width="36" height="36" />
   </a>
@@ -60,12 +62,12 @@ const links = [
         <div class="flex flex-col gap-0.5 max-md:hidden">
           <span class="text-[13px] tracking-[1px] text-text">{tr.contact}</span>
           {settings.email && (
-            <a href={`mailto:${settings.email}`} class="text-[10px] tracking-[0.5px] text-text-50 hover:text-text transition-colors">
+            <a href={`mailto:${settings.email}`} class="text-[10px] tracking-[0.5px] text-text-70 hover:text-text transition-colors">
               {settings.email}
             </a>
           )}
           {settings.instagram && (
-            <a href={settings.instagramUrl} target="_blank" rel="noopener noreferrer" class="text-[10px] tracking-[0.5px] text-text-50 hover:text-text transition-colors">
+            <a href={settings.instagramUrl} target="_blank" rel="noopener noreferrer" class="text-[10px] tracking-[0.5px] text-text-70 hover:text-text transition-colors">
               {settings.instagram}
             </a>
           )}
@@ -77,7 +79,7 @@ const links = [
       href={pathFor(other, path)}
       hreflang={other}
       lang={other}
-      class="text-[11px] tracking-[2px] uppercase text-text-50 hover:text-text transition-colors"
+      class="text-[11px] tracking-[2px] uppercase text-text-70 hover:text-text transition-colors"
       aria-label={other === "en" ? "English" : "Español"}
     >
       {other}

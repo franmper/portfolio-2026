@@ -1,0 +1,109 @@
+---
+import { t, type Lang } from "../i18n/ui";
+import { formatsFor, type FormatId } from "../lib/formats";
+
+interface Props {
+  lang: Lang;
+  /** e.g. "F1 Interlagos 2026, foto 3" */
+  name: string;
+  /** Drivers in the photo, if known. */
+  who?: string;
+  id: string;
+  url: string;
+  email?: string;
+  whatsapp?: string;
+  originalSize: { width: number; height: number };
+  /** Sizes chosen in the Studio, if any. */
+  formats?: FormatId[] | null;
+}
+
+const { lang, name, who, id, url, email, whatsapp, originalSize, formats } = Astro.props;
+const tr = t(lang);
+const sizes = formatsFor(formats, originalSize).map((f) => {
+  const { width, height } = "width" in f ? f : originalSize;
+  return { name: f[lang], dimensions: `${width} × ${height} px`, ratio: width / height };
+});
+// There is no checkout yet: buying is an enquiry that already says which photo it is about.
+const message = [tr.buy.message, name, ...(who ? [who] : []), `${tr.buy.photoId}: ${id}`, url].join("\n");
+const phone = whatsapp?.replace(/\D/g, "");
+const mailBase = email && `mailto:${email}?subject=${encodeURIComponent(`${tr.askSubject}: ${name}`)}&body=`;
+const channels = [
+  ...(phone ? [{ base: `https://wa.me/${phone}?text=`, label: tr.buy.whatsapp }] : []),
+  ...(mailBase ? [{ base: mailBase, label: tr.askPhoto }] : []),
+];
+const hrefFor = (base: string) => base + encodeURIComponent(`${message}\n${tr.buy.chosen}: ${sizes[0].name}`);
+const primary = "bg-text text-bg hover:bg-text/85";
+const secondary = "border border-text-30 hover:bg-text hover:text-bg";
+---
+
+{channels.length > 0 && (
+  <div class="flex flex-col gap-5 rounded-[3px] bg-bg-light p-6">
+    <div class="flex flex-col gap-1">
+      <h2 class="text-[20px]">{tr.buy.title}</h2>
+      <p class="text-[14px] text-text-70">{tr.buy.photoId}: <span class="select-all">{id}</span></p>
+    </div>
+    <fieldset class="flex flex-col">
+      <legend class="text-[14px] text-text-70 mb-1">{tr.buy.sizes}</legend>
+      {sizes.map((size, i) => (
+        <label class="flex items-center gap-3 py-2 cursor-pointer">
+          <input type="checkbox" name="size" value={size.name} checked={i === 0} class="accent-text size-4 shrink-0" />
+          <span class="flex flex-col grow">
+            <span class="text-[15px]">{size.name}</span>
+            <span class="text-[13px] text-text-70 tabular-nums">{size.dimensions}</span>
+          </span>
+          <span class="size-7 grid place-items-center shrink-0" aria-hidden="true">
+            <span class="block border border-text-60 rounded-[1px]" style={`aspect-ratio: ${size.ratio}; ${size.ratio >= 1 ? "width" : "height"}: 100%`}></span>
+          </span>
+        </label>
+      ))}
+    </fieldset>
+    <p class="text-[14px] leading-relaxed text-text-70">{tr.buy.note}</p>
+    <div class="flex flex-col gap-3">
+      {channels.map((c, i) => (
+        <a
+          href={hrefFor(c.base)}
+          data-enquiry={c.base}
+          data-message={message}
+          data-chosen={tr.buy.chosen}
+          {...(c.base.startsWith("https") ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+          class:list={["rounded-[2px] px-6 py-3 text-[15px] text-center transition-colors", i === 0 ? primary : secondary]}
+        >
+          {c.label}
+        </a>
+      ))}
+    </div>
+  </div>
+)}
+
+<button id="share" type="button" data-copied={tr.linkCopied} class="self-start border border-text-30 rounded-[2px] px-5 py-3 text-[14px] hover:bg-text hover:text-bg transition-colors cursor-pointer" aria-live="polite">{tr.share}</button>
+
+<script>
+  // Keep the chosen sizes in the enquiry message.
+  function updateEnquiry() {
+    const sizes = [...document.querySelectorAll<HTMLInputElement>('input[name="size"]:checked')].map((i) => i.value);
+    document.querySelectorAll<HTMLAnchorElement>("[data-enquiry]").forEach((a) => {
+      const { enquiry, message, chosen } = a.dataset;
+      a.href = enquiry + encodeURIComponent(message + (sizes.length ? `\n${chosen}: ${sizes.join(", ")}` : ""));
+    });
+  }
+  document.querySelectorAll('input[name="size"]').forEach((input) => input.addEventListener("change", updateEnquiry));
+  updateEnquiry(); // The browser may restore an earlier choice when going back.
+
+  const share = document.getElementById("share") as HTMLButtonElement;
+  const label = share.textContent;
+  share.addEventListener("click", async () => {
+    const url = location.href;
+    try {
+      if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+        await navigator.share({ title: document.title, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      share.textContent = share.dataset.copied!;
+      setTimeout(() => (share.textContent = label), 2000);
+    } catch (e) {
+      // Closing the share sheet is not an error. If copying is blocked, let the person copy it by hand.
+      if ((e as Error).name !== "AbortError") prompt(label ?? "", url);
+    }
+  });
+</script>

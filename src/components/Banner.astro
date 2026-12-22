@@ -1,0 +1,122 @@
+---
+// Full-bleed photo with text over its lower edge. Pair it with <Header overlay />.
+import { urlFor } from "../lib/sanity/client";
+import { hotspotPosition, srcSet } from "../lib/photos";
+import type { SanityPhoto } from "../lib/sanity/types";
+
+interface Props {
+  photo?: SanityPhoto;
+  alt: string;
+  title: string;
+  meta?: string;
+  tall?: boolean;
+  /** More photos to rotate through after the first one. */
+  more?: { photo: SanityPhoto; alt: string }[];
+  labels?: { pause: string; play: string };
+}
+
+const { photo, alt, title, meta, tall = false, more = [], labels } = Astro.props;
+---
+
+<section
+  class:list={["relative flex items-end overflow-hidden bg-bg-light bg-cover bg-center", tall ? "h-[92svh] min-h-[520px]" : "h-[68svh] min-h-[420px]"]}
+  style={photo?.asset.metadata.lqip ? `background-image: url(${photo.asset.metadata.lqip})` : undefined}
+>
+  {photo && (
+    <img
+      src={urlFor(photo).width(1600).url()}
+      srcset={srcSet(photo, [800, 1200, 1600, 2000])}
+      sizes="100vw"
+      alt={alt}
+      fetchpriority="high"
+      data-slide
+      class="absolute inset-0 w-full h-full object-cover transition-opacity duration-[1200ms]"
+      style={{ objectPosition: hotspotPosition(photo) }}
+    />
+  )}
+  {more.map((slide) => (
+    <img
+      data-slide
+      data-src={urlFor(slide.photo).width(1600).url()}
+      data-srcset={srcSet(slide.photo, [800, 1200, 1600, 2000])}
+      sizes="100vw"
+      alt={slide.alt}
+      aria-hidden="true"
+      class="absolute inset-0 w-full h-full object-cover opacity-0 transition-opacity duration-[1200ms]"
+      style={{ objectPosition: hotspotPosition(slide.photo) }}
+    />
+  ))}
+  <div class="absolute inset-0 bg-linear-to-b from-bg/90 via-transparent via-40% to-bg/90"></div>
+  <div class="relative max-w-[1440px] mx-auto w-full px-[60px] pb-12 max-lg:px-6 max-md:pb-8 flex items-end justify-between gap-6 max-md:flex-col max-md:items-start">
+    <div class="flex flex-col gap-3">
+      <h1 class="text-[clamp(34px,5.2vw,76px)] leading-[1.02] tracking-[-0.01em] text-balance">{title}</h1>
+      {meta && <p class="text-[16px] text-text/85">{meta}</p>}
+    </div>
+    <div class="flex items-center gap-3 shrink-0">
+      <slot />
+      {more.length > 0 && labels && (
+        <button id="slides-toggle" type="button" hidden aria-label={labels.pause} data-pause={labels.pause} data-play={labels.play} class="group size-11 grid place-items-center rounded-[2px] border border-text/40 bg-bg/40 hover:bg-bg/70 transition-colors cursor-pointer">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
+            <path class="group-data-paused:hidden" d="M2 1h3.5v12H2zM8.5 1H12v12H8.5z" />
+            <path class="hidden group-data-paused:block" d="M2.5 1 12.5 7l-10 6z" />
+          </svg>
+        </button>
+      )}
+    </div>
+  </div>
+</section>
+
+<script>
+  const INTERVAL = 6000;
+  const slides = [...document.querySelectorAll<HTMLImageElement>("[data-slide]")];
+  const toggle = document.getElementById("slides-toggle") as HTMLButtonElement | null;
+
+  if (toggle && slides.length > 1) {
+    let current = 0;
+    let timer: number | undefined;
+    // People who ask for less motion get a still photo and can start the rotation themselves.
+    let paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    // Each photo is downloaded only when its turn comes, and shown once it is ready.
+    async function load(img: HTMLImageElement) {
+      if (img.dataset.src) {
+        img.srcset = img.dataset.srcset!;
+        img.src = img.dataset.src;
+        delete img.dataset.src;
+      }
+      await img.decode();
+    }
+
+    async function advance() {
+      const next = (current + 1) % slides.length;
+      try {
+        await load(slides[next]);
+        if (paused) return;
+        slides.forEach((img, i) => {
+          img.classList.toggle("opacity-0", i !== next);
+          img.setAttribute("aria-hidden", String(i !== next));
+        });
+        current = next;
+      } catch {
+        // The photo failed to load: keep the current one and try again on the next turn.
+      }
+      schedule();
+    }
+
+    function schedule() {
+      clearTimeout(timer);
+      if (!paused) timer = window.setTimeout(advance, INTERVAL);
+    }
+
+    function setPaused(value: boolean) {
+      paused = value;
+      toggle!.toggleAttribute("data-paused", paused);
+      toggle!.setAttribute("aria-label", paused ? toggle!.dataset.play! : toggle!.dataset.pause!);
+      schedule();
+    }
+
+    toggle.addEventListener("click", () => setPaused(!paused));
+    toggle.hidden = false;
+    setPaused(paused);
+  }
+</script>

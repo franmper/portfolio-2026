@@ -10,6 +10,8 @@ interface Props {
   pageSize?: number;
   /** Show the photos in a different random order on every page load. */
   shuffle?: boolean;
+  /** Fewer, wider columns. */
+  large?: boolean;
   labels: {
     all: string;
     viewMore: string;
@@ -20,6 +22,8 @@ interface Props {
 }
 
 const ALL = "all";
+const DENSE_SIZES = "(max-width: 639px) 50vw, (max-width: 1023px) 33vw, (max-width: 1279px) 25vw, (max-width: 1439px) 20vw, 220px";
+const LARGE_SIZES = "(max-width: 639px) 100vw, (max-width: 1023px) 50vw, (max-width: 1439px) 33vw, 440px";
 
 function shuffled<T>(items: T[]): T[] {
   const copy = [...items];
@@ -38,25 +42,28 @@ const COLUMN_BREAKPOINTS: [minWidth: number, columns: number][] = [
   [640, 3],
 ];
 const MIN_COLUMNS = 2;
-const columnsFor = (width: number) => COLUMN_BREAKPOINTS.find(([min]) => width >= min)?.[1] ?? MIN_COLUMNS;
+const columnsFor = (width: number, large: boolean) =>
+  large
+    ? width >= 1024 ? 3 : width >= 640 ? 2 : 1
+    : COLUMN_BREAKPOINTS.find(([min]) => width >= min)?.[1] ?? MIN_COLUMNS;
 
-function useColumnCount() {
-  // 5 is the most common desktop layout, so the server render usually matches and nothing reflows.
-  const [count, setCount] = useState(5);
+function useColumnCount(large: boolean) {
+  // Desktop default: 5 is the most common desktop layout, so the server render usually matches and nothing reflows.
+  const [count, setCount] = useState(large ? 3 : 5);
   useEffect(() => {
-    const update = () => setCount(columnsFor(window.innerWidth));
+    const update = () => setCount(columnsFor(window.innerWidth, large));
     update();
     window.addEventListener("resize", update);
     return () => window.removeEventListener("resize", update);
-  }, []);
+  }, [large]);
   return count;
 }
 
-export default function Gallery({ photos, categories, pageSize = 36, shuffle = false, labels }: Props) {
+export default function Gallery({ photos, categories, pageSize = 36, shuffle = false, large = false, labels }: Props) {
   const [activeFilter, setActiveFilter] = useState(ALL);
   const [visibleCount, setVisibleCount] = useState(pageSize);
   const [lightboxIndex, setLightboxIndex] = useState(-1);
-  const columnCount = useColumnCount();
+  const columnCount = useColumnCount(large);
 
   // The server renders the photos in their original order (so the HTML is stable and indexable).
   // Once in the browser, they are shuffled and the grid fades in, so there is no visible reordering.
@@ -99,8 +106,8 @@ export default function Gallery({ photos, categories, pageSize = 36, shuffle = f
     () =>
       filteredPhotos.map((p) => ({
         src: p.full[p.full.length - 1].src,
-        width: p.width,
-        height: p.height,
+        width: p.full[p.full.length - 1].width,
+        height: p.full[p.full.length - 1].height,
         alt: p.alt,
         srcSet: p.full,
       })),
@@ -138,36 +145,39 @@ export default function Gallery({ photos, categories, pageSize = 36, shuffle = f
       >
         {columns.map((col, colIdx) => (
           <div key={colIdx} className="flex-1 flex flex-col gap-1.5 min-w-0">
-            {col.map(({ photo, index }) => (
-              <button
-                key={photo.id}
-                type="button"
-                onClick={() => setLightboxIndex(index)}
-                className="relative block overflow-hidden rounded-[2px] cursor-zoom-in group bg-bg-light bg-cover bg-center"
-                style={{
+            {col.map(({ photo, index }) => {
+              const tile = {
+                className: `relative block overflow-hidden rounded-[2px] group bg-bg-light bg-cover bg-center ${photo.href ? "" : "cursor-zoom-in"}`,
+                style: {
                   aspectRatio: `${photo.width}/${photo.height}`,
                   backgroundImage: photo.lqip ? `url(${photo.lqip})` : undefined,
-                }}
-                aria-label={photo.alt || labels.openPhoto}
-              >
+                },
+                "aria-label": photo.alt || labels.openPhoto,
+              };
+              const img = (
                 <img
                   src={photo.src}
                   srcSet={photo.srcSet}
-                  sizes="(max-width: 639px) 50vw, (max-width: 1023px) 33vw, (max-width: 1279px) 25vw, (max-width: 1439px) 20vw, 220px"
+                  sizes={large ? LARGE_SIZES : DENSE_SIZES}
                   width={photo.width}
                   height={photo.height}
                   alt={photo.alt}
                   loading={index < 6 ? "eager" : "lazy"}
                   decoding="async"
                   onLoad={(e) => e.currentTarget.classList.add("loaded")}
-                  ref={(img) => {
+                  ref={(el) => {
                     // Cached images can finish loading before React attaches onLoad.
-                    if (img?.complete) img.classList.add("loaded");
+                    if (el?.complete) el.classList.add("loaded");
                   }}
                   className="gallery-img w-full h-full object-cover block group-hover:scale-[1.03]"
                 />
-              </button>
-            ))}
+              );
+              return photo.href ? (
+                <a key={photo.id} href={photo.href} {...tile}>{img}</a>
+              ) : (
+                <button key={photo.id} type="button" onClick={() => setLightboxIndex(index)} {...tile}>{img}</button>
+              );
+            })}
           </div>
         ))}
       </div>

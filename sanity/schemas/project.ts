@@ -34,6 +34,12 @@ export default defineType({
       type: "date",
     }),
     defineField({
+      name: "location",
+      title: "Location",
+      type: "string",
+      description: "Optional. Circuit or city, shown on the event and photo pages.",
+    }),
+    defineField({
       name: "description",
       title: "Description (Spanish)",
       type: "text",

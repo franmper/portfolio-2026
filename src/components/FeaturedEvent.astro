@@ -1,0 +1,58 @@
+---
+import { urlFor } from "../lib/sanity/client";
+import { formatDate, hotspotPosition, photoAlt, photoPath, srcSet, wideCover } from "../lib/photos";
+import { pathFor, t, type Lang } from "../i18n/ui";
+import type { Project } from "../lib/sanity/types";
+
+interface Props {
+  project: Project;
+  lang: Lang;
+}
+
+const { project, lang } = Astro.props;
+const tr = t(lang);
+const href = pathFor(lang, `projects/${project.slug}/`);
+const cover = wideCover(project)!;
+const meta = [project.category?.name, project.date && formatDate(project.date, tr.locale), project.location].filter(Boolean).join(" · ");
+const strip = project.photos
+  .map((photo, i) => ({ photo, alt: photoAlt(photo, project.name, i + 1, tr.photo) }))
+  .filter(({ photo }) => photo.asset._id !== cover.asset._id)
+  .slice(0, 4);
+---
+
+<section class="max-w-[1440px] mx-auto w-full px-[60px] pt-20 max-lg:px-6 max-md:pt-14">
+  <div class="grid grid-cols-[2fr_1fr] gap-10 items-end max-lg:grid-cols-1 max-lg:gap-6">
+    <a href={href} class="group relative block aspect-[3/2] overflow-hidden rounded-[3px] bg-bg-light">
+      <img
+        src={urlFor(cover).width(1200).url()}
+        srcset={srcSet(cover)}
+        sizes="(max-width: 1023px) 100vw, 860px"
+        alt={cover.alt || project.name}
+        loading="lazy"
+        class="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+        style={{ objectPosition: hotspotPosition(cover) }}
+      />
+    </a>
+    <div class="flex flex-col items-start gap-4">
+      <p class="text-[14px] text-text-60">{tr.latestEvent}</p>
+      <h2 class="text-[clamp(30px,3.4vw,48px)] leading-[1.05] text-balance">{project.name}</h2>
+      <p class="text-[15px] leading-relaxed text-text-70">{meta}<br />{project.photos.length} {tr.photos}</p>
+      <a href={href} class="mt-2 border border-text-30 rounded-[2px] px-6 py-3 text-[14px] hover:bg-text hover:text-bg transition-colors">{tr.viewEvent}</a>
+    </div>
+  </div>
+  <div class="grid grid-cols-4 gap-1.5 mt-1.5 max-lg:mt-6 max-sm:grid-cols-2">
+    {strip.map(({ photo, alt }) => (
+      <a href={pathFor(lang, photoPath(project.slug, photo))} class="group relative block aspect-[3/2] overflow-hidden rounded-[2px] bg-bg-light">
+        <img
+          src={urlFor(photo).width(500).url()}
+          srcset={srcSet(photo, [300, 500, 800])}
+          sizes="(max-width: 639px) 50vw, 25vw"
+          alt={alt}
+          loading="lazy"
+          class="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+          style={{ objectPosition: hotspotPosition(photo) }}
+        />
+      </a>
+    ))}
+  </div>
+</section>

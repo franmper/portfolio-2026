@@ -1,0 +1,105 @@
+---
+// Every event, filterable by category and year. All cards are in the HTML (search engines see the links);
+// the script only toggles which ones are shown.
+import EventCard from "./EventCard.astro";
+import { t, type Lang } from "../i18n/ui";
+import type { Project } from "../lib/sanity/types";
+
+interface Props {
+  projects: Project[];
+  /** Already shown above, so it is left out until a filter is used. */
+  featuredId?: string;
+  lang: Lang;
+}
+
+const INITIAL = 9;
+const { featuredId, lang } = Astro.props;
+const tr = t(lang);
+const events = Astro.props.projects.filter((p) => p.coverImage ?? p.photos[0]);
+const categories = [...new Map(events.flatMap((p) => (p.category ? [[p.category.slug, p.category.name] as const] : [])))];
+const years = [...new Set(events.flatMap((p) => (p.date ? [p.date.slice(0, 4)] : [])))].sort().reverse();
+const filters = [
+  { key: "c", label: tr.category, options: [["", tr.all] as const, ...categories] },
+  { key: "y", label: tr.year, options: [["", tr.allYears] as const, ...years.map((y) => [y, y] as const)] },
+];
+const initial = new Set(events.filter((p) => p._id !== featuredId).slice(0, INITIAL).map((p) => p._id));
+---
+
+<section id="projects" class="max-w-[1440px] mx-auto w-full px-[60px] pt-24 pb-10 max-lg:px-6 max-md:pt-16 scroll-mt-6">
+  <h2 class="text-[clamp(28px,3vw,40px)] leading-tight mb-6">{tr.projects}</h2>
+
+  <div class="flex flex-wrap gap-x-12 gap-y-2 mb-8">
+    {filters.map((f) => (
+      <div role="group" aria-label={f.label} class="flex flex-wrap items-center gap-x-5">
+        {f.options.map(([value, name]) => (
+          <button
+            type="button"
+            data-filter={f.key}
+            data-value={value}
+            aria-pressed={value === "" ? "true" : "false"}
+            class="py-2 text-[15px] text-text-60 border-b border-transparent hover:text-text aria-pressed:text-text aria-pressed:border-text transition-colors cursor-pointer"
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+    ))}
+  </div>
+
+  <div class="grid grid-cols-3 gap-x-3 gap-y-10 max-lg:grid-cols-2 max-sm:grid-cols-1">
+    {events.map((p) => (
+      <div data-event data-c={p.category?.slug ?? ""} data-y={p.date?.slice(0, 4) ?? ""} data-initial={initial.has(p._id) ? "" : undefined} hidden={!initial.has(p._id)}>
+        <EventCard project={p} lang={lang} />
+      </div>
+    ))}
+  </div>
+
+  <p id="events-empty" role="status" hidden class="py-16 text-[15px] text-text-60">{tr.noEvents}</p>
+
+  <button id="events-all" type="button" hidden={initial.size >= events.length} class="mt-12 mx-auto block border border-text-30 rounded-[2px] px-6 py-3 text-[14px] hover:bg-text hover:text-bg transition-colors cursor-pointer">
+    {tr.viewAllEvents} ({events.length})
+  </button>
+</section>
+
+<script>
+  const cards = [...document.querySelectorAll<HTMLElement>("[data-event]")];
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-filter]")];
+  const all = document.getElementById("events-all")!;
+  const empty = document.getElementById("events-empty")!;
+  const params = new URLSearchParams(location.search);
+  const known = (key: string) => {
+    const value = params.get(key) ?? "";
+    return buttons.some((b) => b.dataset.filter === key && b.dataset.value === value) ? value : "";
+  };
+  const state: Record<string, string> = { c: known("c"), y: known("y") };
+  let expanded = false;
+
+  function render() {
+    const filtering = Boolean(state.c || state.y);
+    let shown = 0;
+    for (const card of cards) {
+      const match = (!state.c || card.dataset.c === state.c) && (!state.y || card.dataset.y === state.y);
+      const visible = match && (filtering || expanded || "initial" in card.dataset);
+      card.hidden = !visible;
+      if (visible) shown++;
+    }
+    for (const b of buttons) b.setAttribute("aria-pressed", String(state[b.dataset.filter!] === b.dataset.value));
+    empty.hidden = shown > 0;
+    all.hidden = filtering || shown === cards.length;
+  }
+
+  for (const b of buttons) {
+    b.addEventListener("click", () => {
+      state[b.dataset.filter!] = b.dataset.value!;
+      const url = new URL(location.href);
+      for (const key of ["c", "y"]) state[key] ? url.searchParams.set(key, state[key]) : url.searchParams.delete(key);
+      history.replaceState(null, "", url);
+      render();
+    });
+  }
+  all.addEventListener("click", () => {
+    expanded = true;
+    render();
+  });
+  if (state.c || state.y) render();
+</script>

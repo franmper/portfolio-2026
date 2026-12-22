@@ -1,0 +1,58 @@
+---
+// Discourages copying photos: no context menu, dragging or printing, and a watermark over the
+// screen when a copy or screenshot attempt is detected. It is a deterrent, not real protection:
+// browsers can't block screenshots (phones don't even report them) and the image files stay public.
+import { logoPattern } from "../lib/watermark";
+---
+
+<div
+  id="photo-shield"
+  hidden
+  aria-hidden="true"
+  class="fixed inset-0 z-[10000] pointer-events-none"
+  style={{ backgroundImage: `url("${logoPattern}")` }}
+></div>
+
+<script>
+  const PHOTO = 'img[src*="cdn.sanity.io"]';
+  const shield = document.getElementById("photo-shield")!;
+  let timer: number | undefined;
+
+  function hide() {
+    clearTimeout(timer);
+    shield.hidden = true;
+  }
+  function show(ms: number) {
+    clearTimeout(timer);
+    shield.hidden = false;
+    timer = window.setTimeout(hide, ms);
+  }
+
+  // Looks through whatever is on top of the photo (gradients, titles).
+  const photoAt = (x: number, y: number) => document.elementsFromPoint(x, y).some((el) => el.matches(PHOTO));
+
+  document.addEventListener("contextmenu", (e) => {
+    if (!photoAt(e.clientX, e.clientY)) return;
+    e.preventDefault();
+    show(2000);
+  });
+
+  document.addEventListener("dragstart", (e) => {
+    const el = e.target;
+    if (el instanceof Element && (el.matches(PHOTO) || el.querySelector(PHOTO))) e.preventDefault();
+  });
+
+  // Mac (Cmd+Shift+3/4/5) and Windows (Win+Shift+S) shortcuts both start with Meta+Shift, which the page
+  // sees before the capture happens. It stays up a while because the area is picked after releasing the keys.
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "PrintScreen") return show(8000);
+    if (!e.metaKey || !e.shiftKey) return;
+    const isOtherShortcut = !["Meta", "Shift"].includes(e.key) && !/^(Digit[3-6]|KeyS)$/.test(e.code);
+    if (isOtherShortcut) hide();
+    else show(8000);
+  });
+  // Windows only reports Print Screen when the key is released.
+  document.addEventListener("keyup", (e) => {
+    if (e.key === "PrintScreen") show(8000);
+  });
+</script>

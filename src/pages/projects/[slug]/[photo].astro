@@ -1,0 +1,16 @@
+---
+import Photo from "../../../views/Photo.astro";
+import { photoId } from "../../../lib/photos";
+import { getSiteData } from "../../../lib/sanity/data";
+
+export async function getStaticPaths() {
+  const { projects } = await getSiteData("es");
+  return projects.flatMap((p) =>
+    [...new Set(p.photos.map(photoId))].map((photo) => ({ params: { slug: p.slug, photo } })),
+  );
+}
+
+const { slug, photo } = Astro.params;
+---
+
+<Photo lang="es" slug={slug!} id={photo!} />

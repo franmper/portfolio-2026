@@ -14,8 +14,8 @@ export default defineType({
       title: "Hero photos",
       type: "array",
       group: "hero",
-      description: "Up to 3 photos. The first one is the large one on the left.",
-      validation: (Rule) => Rule.max(3),
+      description: "Up to 6 photos, shown full screen one after another. The first one appears first. Set the hotspot so phones crop around the subject.",
+      validation: (Rule) => Rule.max(6),
       of: [
         defineArrayMember({
           name: "heroItem",
@@ -97,6 +97,15 @@ export default defineType({
       rows: 3,
       group: "info",
       description: "Optional. Falls back to the description above.",
+    }),
+    defineField({
+      name: "whatsapp",
+      title: "WhatsApp",
+      type: "string",
+      group: "info",
+      description: "Number that receives photo enquiries, with country code: 54 9 351 123 4567. It is public on the site. Leave empty to receive them by email.",
+      validation: (Rule) =>
+        Rule.custom((value?: string) => !value || /^\d{10,15}$/.test(value.replace(/[\s()+-]/g, "")) || "Use the full number with country code, e.g. 54 9 351 123 4567"),
     }),
     defineField({
       name: "shopUrl",
